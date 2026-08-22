@@ -1,39 +1,47 @@
-// Teams/Zoom DOM changes frequently. Keep selectors here so the automation core stays stable.
-// These are intentionally broad and should be verified against the provider's current UI.
+// Teams/Zoom DOM changes frequently. Prefer provider data-tid hooks when available.
 export const SELECTORS = {
   continueInBrowser: [
+    'button[data-tid="joinOnWeb"]',
+    '[data-tid="joinOnWeb"]',
+    'button[aria-label*="Join meeting from this browser" i]',
     'text=Continue on this browser',
     'text=Join on the web instead',
     'text=Continue on web'
   ],
   nameInput: [
-    'input[placeholder*="name" i]',
+    '[data-tid="prejoin-display-name-input"]',
     'input[aria-label*="name" i]',
+    'input[placeholder*="name" i]',
     'input[type="text"]'
   ],
   joinButton: [
-    'button:has-text("Join now")',
-    'button:has-text("Join")',
-    'button[aria-label*="Join" i]'
+    'button[data-tid="prejoin-join-button"]',
+    '[data-tid="prejoin-join-button"]',
+    'button[aria-label="Join now" i]',
+    'button:has-text("Join now")'
   ],
   leaveButton: [
-    'button:has-text("Leave")',
+    'button[data-tid*="leave" i]',
+    '[data-tid*="leave" i]',
     'button[aria-label*="Leave" i]',
-    '[data-tid*="leave" i]'
+    'button:has-text("Leave")'
   ],
   micButton: [
+    '[data-tid="toggle-mute"] button',
+    'button[data-tid="toggle-mute"]',
     'button[aria-label*="microphone" i]',
-    'button[aria-label*="mic" i]',
-    'button[data-tid*="microphone" i]'
+    'button[aria-label*="mic" i]'
   ],
   cameraButton: [
+    '[data-tid="toggle-video"] button',
+    'button[data-tid="toggle-video"]',
     'button[aria-label*="camera" i]',
-    'button[aria-label*="video" i]',
-    'button[data-tid*="camera" i]'
+    'button[aria-label*="video" i]'
   ],
   inCall: [
-    'button:has-text("Leave")',
-    '[aria-label*="Leave" i]',
-    '[data-tid*="call" i]'
+    '[data-tid="call-controls"]',
+    'button[data-tid*="leave" i]',
+    '[data-tid*="leave" i]',
+    'button[aria-label*="Leave" i]'
   ]
 };
