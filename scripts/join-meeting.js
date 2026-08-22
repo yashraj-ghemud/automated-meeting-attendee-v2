@@ -100,7 +100,6 @@ async function chainIfNeeded(remaining) {
 }
 
 function browserJoinLink(url) {
-  // Teams supports browser-join hints on its meeting links. Preserve existing query params.
   try {
     const parsed = new URL(url);
     if (!/teams\.microsoft\.com$/i.test(parsed.hostname) && !/\.teams\.microsoft\.com$/i.test(parsed.hostname)) {
@@ -117,22 +116,34 @@ function browserJoinLink(url) {
 let browser;
 try {
   log(`Starting attendee job ${JOB_ID}`);
+  log("Launching Chromium in headed mode under Xvfb with fake media devices.");
 
   browser = await chromium.launch({
-    headless: true,
+    headless: false,
     args: [
       "--use-fake-ui-for-media-stream",
       "--use-fake-device-for-media-stream",
-      "--disable-dev-shm-usage"
+      "--disable-dev-shm-usage",
+      "--autoplay-policy=no-user-gesture-required",
+      "--window-size=1920,1080"
     ]
   });
 
-  const context = await browser.newContext({ permissions: [] });
+  // Grant permissions to the fake devices. Teams can initialize its calling stack
+  // without touching real hardware; the pre-join toggles are still explicitly checked.
+  const context = await browser.newContext({
+    permissions: ["microphone", "camera"],
+    viewport: { width: 1920, height: 1080 }
+  });
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(10000);
 
   page.on("console", (message) => log(`[browser:${message.type()}]`, message.text()));
   page.on("pageerror", (error) => log("[pageerror]", error.message));
+  page.on("requestfailed", (request) => {
+    const failure = request.failure();
+    log("[requestfailed]", request.method(), request.url(), failure?.errorText || "unknown");
+  });
 
   const targetUrl = browserJoinLink(MEETING_LINK);
   log("Opening meeting link.");
@@ -141,11 +152,11 @@ try {
   await page.waitForLoadState("load", { timeout: 30000 }).catch(() => {});
 
   log("Waiting for Teams join UI to stabilize.");
-  await sleep(5000);
+  await sleep(6000);
 
   log("Handling web/app choice.");
-  await clickIfVisible(page, SELECTORS.continueInBrowser, 2500);
-  await sleep(2500);
+  await clickIfVisible(page, SELECTORS.continueInBrowser, 3000);
+  await sleep(3000);
 
   log("Waiting for pre-join screen.");
   const name = await firstVisible(page, SELECTORS.nameInput, 30000);
@@ -157,9 +168,8 @@ try {
   await name.fill(DISPLAY_NAME);
   log("Display name filled.");
 
-  // Explicitly disable media when Teams exposes aria-pressed state.
   for (const candidates of [SELECTORS.micButton, SELECTORS.cameraButton]) {
-    const control = await firstVisible(page, candidates, 4000);
+    const control = await firstVisible(page, candidates, 5000);
     if (!control) continue;
     try {
       const pressed = await control.getAttribute("aria-pressed");
