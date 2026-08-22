@@ -14,7 +14,7 @@ app.use((req, res, next) => {
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-api-key");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   }
   if (req.method === "OPTIONS") return res.sendStatus(204);
@@ -26,7 +26,6 @@ const REPO = process.env.GITHUB_REPO;
 const PAT = process.env.GITHUB_PAT;
 const BRANCH = process.env.GITHUB_BRANCH || "main";
 const JOBS_PATH = process.env.JOBS_PATH || "data/jobs.json";
-const API_KEY = process.env.SCHEDULER_API_KEY || "";
 
 function assertConfig() {
   if (!OWNER || !REPO || !PAT) {
@@ -46,14 +45,6 @@ function validMeetingUrl(value) {
   } catch {
     return false;
   }
-}
-
-function requireKey(req, res) {
-  if (API_KEY && req.get("x-api-key") !== API_KEY) {
-    res.status(401).json({ error: "Unauthorized" });
-    return false;
-  }
-  return true;
 }
 
 async function github(path, options = {}) {
@@ -128,9 +119,8 @@ async function dispatch(job) {
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
-app.get("/api/meetings", async (req, res) => {
+app.get("/api/meetings", async (_req, res) => {
   try {
-    if (!requireKey(req, res)) return;
     const { jobs } = await readJobs();
     res.json({ meetings: jobs.sort((a, b) => new Date(a.startTime) - new Date(b.startTime)) });
   } catch (error) {
@@ -140,7 +130,6 @@ app.get("/api/meetings", async (req, res) => {
 
 app.post("/api/schedule-meeting", async (req, res) => {
   try {
-    if (!requireKey(req, res)) return;
     const { meetingLink, displayName, startTime, endTime } = req.body || {};
     if (!validMeetingUrl(meetingLink)) {
       return res.status(400).json({ error: "Only valid HTTPS Teams/Zoom meeting URLs are accepted." });
