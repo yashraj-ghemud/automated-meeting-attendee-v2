@@ -113,27 +113,36 @@ function browserJoinLink(url) {
   }
 }
 
+async function launchBrowser() {
+  const args = [
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream",
+    "--disable-dev-shm-usage",
+    "--autoplay-policy=no-user-gesture-required",
+    "--window-size=1920,1080"
+  ];
+
+  try {
+    log("Launching Google Chrome in headed mode under Xvfb.");
+    return await chromium.launch({ channel: "chrome", headless: false, args });
+  } catch (error) {
+    log("Google Chrome channel unavailable; falling back to Playwright Chromium:", error.message);
+    return chromium.launch({ headless: false, args });
+  }
+}
+
 let browser;
 try {
   log(`Starting attendee job ${JOB_ID}`);
-  log("Launching Chromium in headed mode under Xvfb with fake media devices.");
 
-  browser = await chromium.launch({
-    headless: false,
-    args: [
-      "--use-fake-ui-for-media-stream",
-      "--use-fake-device-for-media-stream",
-      "--disable-dev-shm-usage",
-      "--autoplay-policy=no-user-gesture-required",
-      "--window-size=1920,1080"
-    ]
-  });
+  browser = await launchBrowser();
 
-  // Grant permissions to the fake devices. Teams can initialize its calling stack
-  // without touching real hardware; the pre-join toggles are still explicitly checked.
+  // Teams requires browser media access to initialize its meeting calling stack.
+  // Fake devices are used, so no physical microphone/camera is exposed.
   const context = await browser.newContext({
     permissions: ["microphone", "camera"],
-    viewport: { width: 1920, height: 1080 }
+    viewport: { width: 1920, height: 1080 },
+    locale: "en-US"
   });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
