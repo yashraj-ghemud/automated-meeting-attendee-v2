@@ -109,12 +109,18 @@ async function launchBrowser() {
     "--window-size=1920,1080",
     "--disable-features=TrackingProtection3pcd"
   ];
+
   try {
-    log("Launching Google Chrome in headed mode under Xvfb.");
-    return await chromium.launch({ channel: "chrome", headless: false, args });
+    log("Launching Microsoft Edge in headed mode under Xvfb.");
+    return await chromium.launch({ channel: "msedge", headless: false, args });
   } catch (error) {
-    log("Google Chrome channel unavailable; falling back to Playwright Chromium:", error.message);
-    return chromium.launch({ headless: false, args });
+    log("Microsoft Edge channel unavailable; falling back to Google Chrome:", error.message);
+    try {
+      return await chromium.launch({ channel: "chrome", headless: false, args });
+    } catch (chromeError) {
+      log("Google Chrome channel unavailable; falling back to Playwright Chromium:", chromeError.message);
+      return chromium.launch({ headless: false, args });
+    }
   }
 }
 
@@ -148,13 +154,12 @@ try {
   await sleep(6000);
 
   log("Handling web/app choice.");
-  await clickIfVisible(page, SELECTORS.continueInBrowser, 3000);
+  await clickIfVisible(page, SELECTORS.continueInBrowser, 5000);
   await sleep(2500);
 
-  // Since the bot is intended to keep mic/camera off, explicitly choose Teams' no-media join path.
-  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 4000)) {
+  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 5000)) {
     log("Selected 'Continue without audio or video'.");
-    await sleep(2500);
+    await sleep(3000);
   }
 
   log("Waiting for pre-join screen.");
@@ -167,7 +172,7 @@ try {
   await name.fill(DISPLAY_NAME);
   log("Display name filled.");
 
-  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 2000)) {
+  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 3000)) {
     log("Selected 'Continue without audio or video' after name entry.");
     await sleep(2000);
   }
@@ -188,8 +193,8 @@ try {
       break;
     }
     if (await firstVisible(page, SELECTORS.lobby, 2000)) {
+      if (!inLobby) log("Detected Teams lobby; waiting for admission.");
       inLobby = true;
-      log("Detected Teams lobby; waiting for admission.");
     }
     await sleep(5000);
   }
