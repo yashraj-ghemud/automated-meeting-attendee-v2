@@ -36,15 +36,13 @@ async function clickIfVisible(page, candidates, timeout = 3000) {
     await locator.click({ timeout: 5000 });
     return true;
   } catch (error) {
-    log("Click failed for selector; trying next candidate.", error.message);
+    log("Click failed for selector:", error.message);
     return false;
   }
 }
 
 async function screenshot(page) {
-  try {
-    await page.screenshot({ path: "screenshot.png", fullPage: true });
-  } catch {}
+  try { await page.screenshot({ path: "screenshot.png", fullPage: true }); } catch {}
 }
 
 async function dumpDiagnostics(page) {
@@ -52,14 +50,12 @@ async function dumpDiagnostics(page) {
     log("URL:", page.url());
     log("Title:", await page.title());
     log("Visible buttons:", await page.locator("button:visible").allTextContents());
-    log("Visible inputs:", await page.locator("input:visible").evaluateAll((els) =>
-      els.map((el) => ({
-        type: el.type,
-        aria: el.getAttribute("aria-label"),
-        placeholder: el.getAttribute("placeholder"),
-        dataTid: el.getAttribute("data-tid")
-      }))
-    ));
+    log("Visible inputs:", await page.locator("input:visible").evaluateAll((els) => els.map((el) => ({
+      type: el.type,
+      aria: el.getAttribute("aria-label"),
+      placeholder: el.getAttribute("placeholder"),
+      dataTid: el.getAttribute("data-tid")
+    }))));
   } catch (error) {
     log("Diagnostics failed:", error.message);
   }
@@ -71,40 +67,33 @@ async function chainIfNeeded(remaining) {
     throw new Error("Cannot auto-chain: GH_TOKEN/GITHUB_OWNER/GITHUB_REPO missing.");
   }
   const start = new Date(Date.now() + 5000).toISOString();
-  const response = await fetch(
-    `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GH_TOKEN}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        ref: process.env.GITHUB_REF_NAME || "main",
-        inputs: {
-          meeting_link: MEETING_LINK,
-          display_name: DISPLAY_NAME,
-          start_time: start,
-          duration_minutes: String(remaining),
-          job_id: `${JOB_ID}-chain-${Date.now()}`
-        }
-      })
-    }
-  );
-  if (!response.ok) {
-    throw new Error(`Chaining dispatch failed: ${response.status} ${await response.text()}`);
-  }
+  const response = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${GH_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      ref: process.env.GITHUB_REF_NAME || "main",
+      inputs: {
+        meeting_link: MEETING_LINK,
+        display_name: DISPLAY_NAME,
+        start_time: start,
+        duration_minutes: String(remaining),
+        job_id: `${JOB_ID}-chain-${Date.now()}`
+      }
+    })
+  });
+  if (!response.ok) throw new Error(`Chaining dispatch failed: ${response.status} ${await response.text()}`);
   log(`Chained next run for ${remaining} minutes.`);
 }
 
 function browserJoinLink(url) {
   try {
     const parsed = new URL(url);
-    if (!/teams\.microsoft\.com$/i.test(parsed.hostname) && !/\.teams\.microsoft\.com$/i.test(parsed.hostname)) {
-      return url;
-    }
+    if (!/teams\.microsoft\.com$/i.test(parsed.hostname) && !/\.teams\.microsoft\.com$/i.test(parsed.hostname)) return url;
     parsed.searchParams.set("launchAgent", "join_only");
     parsed.searchParams.set("type", "meetup-join");
     return parsed.toString();
@@ -115,13 +104,11 @@ function browserJoinLink(url) {
 
 async function launchBrowser() {
   const args = [
-    "--use-fake-ui-for-media-stream",
-    "--use-fake-device-for-media-stream",
     "--disable-dev-shm-usage",
     "--autoplay-policy=no-user-gesture-required",
-    "--window-size=1920,1080"
+    "--window-size=1920,1080",
+    "--disable-features=TrackingProtection3pcd"
   ];
-
   try {
     log("Launching Google Chrome in headed mode under Xvfb.");
     return await chromium.launch({ channel: "chrome", headless: false, args });
@@ -134,13 +121,10 @@ async function launchBrowser() {
 let browser;
 try {
   log(`Starting attendee job ${JOB_ID}`);
-
   browser = await launchBrowser();
 
-  // Teams requires browser media access to initialize its meeting calling stack.
-  // Fake devices are used, so no physical microphone/camera is exposed.
   const context = await browser.newContext({
-    permissions: ["microphone", "camera"],
+    permissions: [],
     viewport: { width: 1920, height: 1080 },
     locale: "en-US"
   });
@@ -165,7 +149,13 @@ try {
 
   log("Handling web/app choice.");
   await clickIfVisible(page, SELECTORS.continueInBrowser, 3000);
-  await sleep(3000);
+  await sleep(2500);
+
+  // Since the bot is intended to keep mic/camera off, explicitly choose Teams' no-media join path.
+  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 4000)) {
+    log("Selected 'Continue without audio or video'.");
+    await sleep(2500);
+  }
 
   log("Waiting for pre-join screen.");
   const name = await firstVisible(page, SELECTORS.nameInput, 30000);
@@ -177,19 +167,9 @@ try {
   await name.fill(DISPLAY_NAME);
   log("Display name filled.");
 
-  for (const candidates of [SELECTORS.micButton, SELECTORS.cameraButton]) {
-    const control = await firstVisible(page, candidates, 5000);
-    if (!control) continue;
-    try {
-      const pressed = await control.getAttribute("aria-pressed");
-      const label = `${await control.getAttribute("aria-label") || ""} ${await control.getAttribute("title") || ""}`.toLowerCase();
-      if (pressed === "true" || /unmute|turn on|turn on microphone|turn on camera|start video/.test(label)) {
-        await control.click({ timeout: 5000 });
-        log("Disabled an active media control.");
-      }
-    } catch (error) {
-      log("Media toggle check failed:", error.message);
-    }
+  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 2000)) {
+    log("Selected 'Continue without audio or video' after name entry.");
+    await sleep(2000);
   }
 
   log("Clicking Join now.");
@@ -198,20 +178,25 @@ try {
     throw new Error("Join now button not found.");
   }
 
-  log("Waiting for in-call UI (up to 10 minutes).");
+  log("Waiting for in-call UI or lobby state (up to 10 minutes).");
   const deadline = Date.now() + 10 * 60 * 1000;
   let joined = false;
+  let inLobby = false;
   while (Date.now() < deadline) {
-    if (await firstVisible(page, SELECTORS.inCall, 2500)) {
+    if (await firstVisible(page, SELECTORS.inCall, 2000)) {
       joined = true;
       break;
+    }
+    if (await firstVisible(page, SELECTORS.lobby, 2000)) {
+      inLobby = true;
+      log("Detected Teams lobby; waiting for admission.");
     }
     await sleep(5000);
   }
 
   if (!joined) {
     await dumpDiagnostics(page);
-    throw new Error("Could not confirm that the attendee joined the call.");
+    throw new Error(inLobby ? "Guest remained in the Teams lobby for 10 minutes." : "Could not confirm that the attendee joined the call.");
   }
 
   log(`Joined successfully. Requested duration: ${DURATION_MINUTES} min.`);
