@@ -40,7 +40,7 @@ jobs:
           node-version: 24
 
       - run: npm install
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium msedge
 
       - name: Wait until start time
         run: node scripts/wait-until.js "${{ inputs.start_time }}"
