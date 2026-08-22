@@ -8,6 +8,11 @@ export const SELECTORS = {
     'text=Join on the web instead',
     'text=Continue on web'
   ],
+  continueWithoutAV: [
+    'button:has-text("Continue without audio or video")',
+    '[aria-label*="Continue without audio or video" i]',
+    'text=Continue without audio or video'
+  ],
   nameInput: [
     '[data-tid="prejoin-display-name-input"]',
     'input[aria-label*="name" i]',
@@ -43,5 +48,10 @@ export const SELECTORS = {
     'button[data-tid*="leave" i]',
     '[data-tid*="leave" i]',
     'button[aria-label*="Leave" i]'
+  ],
+  lobby: [
+    'text=Someone will let you in soon',
+    'text=Waiting for someone to let you in',
+    'text=You are in the lobby'
   ]
 };
