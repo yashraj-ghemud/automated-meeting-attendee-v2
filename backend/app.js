@@ -4,7 +4,11 @@ import crypto from "node:crypto";
 export const app = express();
 app.use(express.json({ limit: "20kb" }));
 
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean);
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "https://yashraj-ghemud.github.io")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use((req, res, next) => {
   const origin = req.get("origin");
   if (origin && allowedOrigins.includes(origin)) {
