@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: automated-meeting-attendee-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: GITHUB_BRANCH
+        value: main
+      - key: JOBS_PATH
+        value: data/jobs.json
+      - key: GITHUB_OWNER
+        sync: false
+      - key: GITHUB_REPO
+        sync: false
+      - key: GITHUB_PAT
+        sync: false
+      - key: GH_CHAIN_TOKEN
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: SCHEDULER_API_KEY
+        sync: false

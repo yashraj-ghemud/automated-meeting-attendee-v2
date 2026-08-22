@@ -1,0 +1,32 @@
+{
+  "frontend": [
+    "plain HTML",
+    "plain CSS",
+    "plain JavaScript",
+    "responsive"
+  ],
+  "backend": [
+    "Express",
+    "GitHub REST API persistence",
+    "workflow_dispatch",
+    "validation"
+  ],
+  "automation": [
+    "Playwright Chromium",
+    "start-time wait",
+    "media safeguards",
+    "10-minute lobby timeout",
+    "failure screenshot"
+  ],
+  "workflow": [
+    "GitHub Actions",
+    "355-minute workflow timeout",
+    "350-minute run ceiling",
+    "auto-chain"
+  ],
+  "deployment": [
+    "Vercel static frontend",
+    "Vercel Node API adapter",
+    "environment secrets"
+  ]
+}
