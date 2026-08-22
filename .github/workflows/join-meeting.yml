@@ -45,9 +45,17 @@ jobs:
       - name: Wait until start time
         run: node scripts/wait-until.js "${{ inputs.start_time }}"
 
+      - name: Normalize Teams meeting URL
+        env:
+          INPUT_MEETING_LINK: ${{ inputs.meeting_link }}
+        run: |
+          echo "Original meeting URL: $INPUT_MEETING_LINK"
+          NORMALIZED_MEETING_LINK="$(node scripts/normalize-teams-link.js "$INPUT_MEETING_LINK")"
+          echo "Normalized meeting URL: $NORMALIZED_MEETING_LINK"
+          echo "MEETING_LINK=$NORMALIZED_MEETING_LINK" >> "$GITHUB_ENV"
+
       - name: Join and attend meeting
         env:
-          MEETING_LINK: ${{ inputs.meeting_link }}
           DISPLAY_NAME: ${{ inputs.display_name }}
           DURATION_MINUTES: ${{ inputs.duration_minutes }}
           JOB_ID: ${{ inputs.job_id }}
