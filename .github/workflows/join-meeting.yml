@@ -38,9 +38,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
-      - run: npm ci
+      - run: npm install
       - run: npx playwright install --with-deps chromium
 
       - name: Wait until start time
@@ -52,8 +51,6 @@ jobs:
           DISPLAY_NAME: ${{ inputs.display_name }}
           DURATION_MINUTES: ${{ inputs.duration_minutes }}
           JOB_ID: ${{ inputs.job_id }}
-          # Use a PAT stored as GH_CHAIN_TOKEN for workflow re-dispatch.
-          # GITHUB_TOKEN generally should not be relied upon for triggering another workflow.
           GH_TOKEN: ${{ secrets.GH_CHAIN_TOKEN }}
           GITHUB_OWNER: ${{ github.repository_owner }}
           GITHUB_REPO: ${{ github.event.repository.name }}
