@@ -104,6 +104,8 @@ function browserJoinLink(url) {
 
 async function launchBrowser() {
   const args = [
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream",
     "--disable-dev-shm-usage",
     "--autoplay-policy=no-user-gesture-required",
     "--window-size=1920,1080",
@@ -111,7 +113,7 @@ async function launchBrowser() {
   ];
 
   try {
-    log("Launching Microsoft Edge in headed mode under Xvfb.");
+    log("Launching Microsoft Edge in headed mode under Xvfb with fake audio/video devices.");
     return await chromium.launch({ channel: "msedge", headless: false, args });
   } catch (error) {
     log("Microsoft Edge channel unavailable; falling back to Google Chrome:", error.message);
@@ -124,13 +126,37 @@ async function launchBrowser() {
   }
 }
 
+async function ensureMediaOff(page) {
+  for (const [label, candidates] of [["microphone", SELECTORS.micButton], ["camera", SELECTORS.cameraButton]]) {
+    const control = await firstVisible(page, candidates, 5000);
+    if (!control) {
+      log(`No ${label} control detected on pre-join screen.`);
+      continue;
+    }
+    try {
+      const pressed = await control.getAttribute("aria-pressed");
+      const aria = (await control.getAttribute("aria-label")) || "";
+      const title = (await control.getAttribute("title")) || "";
+      const text = `${aria} ${title}`.toLowerCase();
+      if (pressed === "true" || /unmute|turn off|mute|stop video/.test(text)) {
+        await control.click({ timeout: 5000 });
+        log(`Turned ${label} OFF before joining.`);
+      } else {
+        log(`${label} appears already OFF.`);
+      }
+    } catch (error) {
+      log(`Could not determine ${label} state:`, error.message);
+    }
+  }
+}
+
 let browser;
 try {
   log(`Starting attendee job ${JOB_ID}`);
   browser = await launchBrowser();
 
   const context = await browser.newContext({
-    permissions: [],
+    permissions: ["microphone", "camera"],
     viewport: { width: 1920, height: 1080 },
     locale: "en-US"
   });
@@ -157,11 +183,6 @@ try {
   await clickIfVisible(page, SELECTORS.continueInBrowser, 5000);
   await sleep(2500);
 
-  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 5000)) {
-    log("Selected 'Continue without audio or video'.");
-    await sleep(3000);
-  }
-
   log("Waiting for pre-join screen.");
   const name = await firstVisible(page, SELECTORS.nameInput, 30000);
   if (!name) {
@@ -172,10 +193,9 @@ try {
   await name.fill(DISPLAY_NAME);
   log("Display name filled.");
 
-  if (await clickIfVisible(page, SELECTORS.continueWithoutAV, 3000)) {
-    log("Selected 'Continue without audio or video' after name entry.");
-    await sleep(2000);
-  }
+  // Give Teams usable media interfaces so its calling stack can initialize,
+  // then explicitly keep the fake mic and camera OFF.
+  await ensureMediaOff(page);
 
   log("Clicking Join now.");
   if (!await clickIfVisible(page, SELECTORS.joinButton, 15000)) {
