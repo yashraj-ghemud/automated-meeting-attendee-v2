@@ -1,3 +1,5 @@
+![A meeting grid fills up and a small robot takes the empty tile when the clock hits ten](.github/readme-assets/hero.svg)
+
 # Automated Meeting Attendee
 
 A small full-stack scheduler for joining Microsoft Teams or Zoom meetings as a browser guest using Playwright and GitHub Actions.
